@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { agenteDaSessao, detectarModo, gravarEstado, sessaoDoAgente, sessoesPendentes } from "./fonte.js";
+import { agenteDaSessao, agentesEmReconexao, detectarModo, gravarEstado, sessaoDoAgente, sessoesPendentes } from "./fonte.js";
 
 const query = vi.fn();
 const pool = { query };
@@ -59,5 +59,21 @@ describe("sessoesPendentes", () => {
   it("lê a tabela do modo, com a chave padronizada", async () => {
     await sessoesPendentes(pool, "canal");
     expect(sql(0)).toBe(`select "canalId" as chave, status from eva_studio_canais_whatsapp_qr where status in ('requesting', 'logging_out')`);
+  });
+});
+
+describe("agentesEmReconexao", () => {
+  it("só chip já pareado, voltando, e que não está aberto neste processo", async () => {
+    query.mockResolvedValueOnce({ rows: [{ agentId: "A" }] });
+    expect(await agentesEmReconexao(pool, "canal", ["c2"])).toEqual(["A"]);
+    expect(sql(0)).toMatch(/q\."phoneNumber" is not null/);
+    expect(sql(0)).toMatch(/q\.status in \('connected', 'requesting'\)/);
+    expect(sql(0)).toMatch(/c\.id <> all\(\$1\)/);
+    expect(query.mock.calls[0][1]).toEqual([["c2"]]);
+  });
+
+  it("modo agente usa a tabela antiga", async () => {
+    await agentesEmReconexao(pool, "agente", []);
+    expect(sql(0)).toMatch(/eva_studio_whatsapp_connections/);
   });
 });

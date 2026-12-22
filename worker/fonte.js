@@ -124,3 +124,25 @@ export async function sessoesConectadas(pool, modo) {
   const { rows } = await pool.query(`select "${coluna}" as chave from ${tabela} where status = 'connected'`);
   return rows.map((r) => r.chave);
 }
+
+/**
+ * Agentes cujo chip já pareou e está voltando (deploy do worker, queda de rede):
+ * a fila deles espera, em vez de cada item virar falha. Chip deslogado, banido
+ * ou nunca pareado não entra aqui e continua falhando com o motivo.
+ * @param {{ query: Function }} pool
+ * @param {"canal" | "agente"} modo
+ * @param {string[]} abertas chaves das sessões abertas neste processo
+ */
+export async function agentesEmReconexao(pool, modo, abertas) {
+  const { rows } = await pool.query(
+    modo === "agente"
+      ? `select "agentId" from eva_studio_whatsapp_connections
+          where "phoneNumber" is not null and status in ('connected', 'requesting') and "agentId" <> all($1)`
+      : `select c."agentId" from eva_studio_canais c
+          join eva_studio_canais_whatsapp_qr q on q."canalId" = c.id
+          where c."agentId" is not null and q."phoneNumber" is not null
+            and q.status in ('connected', 'requesting') and c.id <> all($1)`,
+    [abertas]
+  );
+  return rows.map((r) => r.agentId);
+}

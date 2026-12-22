@@ -17,21 +17,22 @@ const CAMPOS_DO_PLACAR = new Set(["sentCount", "failedCount"]);
 /**
  * @param {{ query: Function }} pool
  * @param {number} limite
+ * @param {string[]} parados agentes com o chip reconectando: a fila deles espera
  */
-export async function reivindicarItens(pool, limite = 20) {
+export async function reivindicarItens(pool, limite = 20, parados = []) {
   const { rows } = await pool.query(
     `update eva_studio_outbound_queue q
         set status = 'sending', "claimedAt" = now()
       where q.id in (
         select id from eva_studio_outbound_queue
-         where status = 'pending' and "broadcastId" is null
+         where status = 'pending' and "broadcastId" is null and "agentId" <> all($2)
          order by "createdAt" asc
          limit $1
          for update skip locked
       )
       returning q.id, q."agentId", q."contactId", q.text, q."broadcastId", q."variantId",
                 q."mediaPath", q."mediaType", q."mediaMime", q."mediaName", q."createdAt"`,
-    [limite]
+    [limite, parados]
   );
   // RETURNING não garante ordem: o contato tem que receber na ordem em que foi escrito.
   return [...rows].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());

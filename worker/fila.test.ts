@@ -21,7 +21,7 @@ describe("reivindicarItens", () => {
     expect(sql).toMatch(/where status = 'pending'/i);
     expect(sql).toMatch(/for update skip locked/i);
     expect(sql).toMatch(/returning/i);
-    expect(query.mock.calls[0][1]).toEqual([20]);
+    expect(query.mock.calls[0][1]).toEqual([20, []]);
   });
 
   it("devolve os itens na ordem de chegada (RETURNING não garante ordem)", async () => {
@@ -33,6 +33,12 @@ describe("reivindicarItens", () => {
     });
     const itens = await reivindicarItens(pool, 20);
     expect(itens.map((i: { id: string }) => i.id)).toEqual(["a", "b"]);
+  });
+
+  it("deixa na fila o que é de chip reconectando", async () => {
+    await reivindicarItens(pool, 20, ["A"]);
+    expect(sqls()[0]).toMatch(/"agentId" <> all\(\$2\)/);
+    expect(query.mock.calls[0][1]).toEqual([20, ["A"]]);
   });
 
   it("traz o variantId pro placar da variante", async () => {

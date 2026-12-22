@@ -18,6 +18,7 @@ import makeWASocket, {
 import { loadAuthState } from "./auth-store.js";
 import {
   agenteDaSessao,
+  agentesEmReconexao,
   detectarModo,
   COLUNAS_DE_PAREAMENTO,
   gravarEstado,
@@ -82,6 +83,7 @@ const pool = new pg.Pool({
 const logger = pino({ level: process.env.LOG_LEVEL || "warn" });
 
 const sessions = new Map(); // chave da sessão (canalId ou agentId) -> { sock }
+const abertas = new Set(); // chaves com a conexão aberta de verdade ("open")
 // "canal" ou "agente": decidido na subida pela existência da tabela nova.
 let MODO = "agente";
 // Tabela de grupos (SQL 2026-11-07) existe? Decidido na subida, como o MODO.
@@ -366,6 +368,7 @@ async function startSession(chave) {
     }
 
     if (connection === "open") {
+      abertas.add(chave);
       quedas.delete(chave);
       pareamentoPedido.delete(chave);
       const phoneNumber = sock.user?.id?.split(":")[0]?.split("@")[0] ?? null;
@@ -384,6 +387,7 @@ async function startSession(chave) {
     }
 
     if (connection === "close") {
+      abertas.delete(chave);
       sessions.delete(chave);
       pareamentoPedido.delete(chave);
       clearTimeout(sincGrupos.get(chave));
@@ -572,12 +576,16 @@ async function drainOutboundQueue() {
       return chave ? sessions.get(chave) : null;
     };
 
+    // Chip voltando de deploy ou queda: a fila dele espera a conexão abrir.
+    const parados = await agentesEmReconexao(pool, MODO, [...abertas]);
+
     // Atendimento (sem disparo): sai na hora.
-    for (const row of await reivindicarItens(pool, 20)) await enviarItem(row, await sessaoDe(row.agentId));
+    for (const row of await reivindicarItens(pool, 20, parados)) await enviarItem(row, await sessaoDe(row.agentId));
 
     // Disparo: 1 item por agente (chip) por vez, com pausa sorteada e limite diário (ritmo.js).
     const agora = Date.now();
     for (const agentId of await agentesComDisparo(pool)) {
+      if (parados.includes(agentId)) continue;
       if ((proximoDisparo.get(agentId) ?? 0) > agora) continue;
       if ((await soltosHoje(pool, agentId)) >= RITMO.limiteDia) continue;
       const row = await reivindicarDoDisparo(pool, agentId);
