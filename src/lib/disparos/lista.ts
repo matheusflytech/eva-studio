@@ -50,3 +50,13 @@ export function dividirLista<T>(lista: T[], partes: number): T[][] {
   const tamanho = Math.ceil(lista.length / n);
   return Array.from({ length: n }, (_, i) => lista.slice(i * tamanho, (i + 1) * tamanho)).filter((p) => p.length > 0);
 }
+
+/**
+ * Divide a campanha entre chips. Grupo (@g.us) fica sempre no primeiro chip, de
+ * onde ele foi escolhido: os outros podem não estar no grupo. Só números são divididos.
+ */
+export function dividirEntreChips(lista: string[], chips: number): string[][] {
+  const grupos = lista.filter((d) => d.endsWith("@g.us"));
+  const partes = dividirLista(lista.filter((d) => !d.endsWith("@g.us")), chips);
+  return grupos.length ? [[...grupos, ...(partes[0] ?? [])], ...partes.slice(1)] : partes;
+}

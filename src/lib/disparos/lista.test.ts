@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dividirLista, numerosDoArquivo, textoComOpcoes } from "./lista";
+import { dividirLista, numerosDoArquivo, textoComOpcoes, dividirEntreChips } from "./lista";
 
 describe("numerosDoArquivo", () => {
   it("usa a coluna de telefone do cabeçalho", () => {
@@ -42,5 +42,14 @@ describe("contatosDoArquivo", () => {
       { numero: "5511999990001", nome: "Maria" },
       { numero: "5511999990002", nome: "João" },
     ]);
+  });
+});
+
+describe("dividirEntreChips", () => {
+  it("grupo fica no primeiro chip; só os números são divididos", () => {
+    expect(dividirEntreChips(["1", "g1@g.us", "2", "3", "g2@g.us", "4"], 2)).toEqual([["g1@g.us", "g2@g.us", "1", "2"], ["3", "4"]]);
+  });
+  it("só grupos: um disparo só, no primeiro chip", () => {
+    expect(dividirEntreChips(["g1@g.us", "g2@g.us"], 3)).toEqual([["g1@g.us", "g2@g.us"]]);
   });
 });

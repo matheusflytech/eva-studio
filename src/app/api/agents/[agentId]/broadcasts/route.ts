@@ -5,6 +5,7 @@ import { requirePermission } from "@/lib/server/permissions";
 import { alcanceDoCanal, runBroadcast } from "@/lib/server/broadcast-runner";
 import { primeiroNome, telefonesPossiveis } from "@/lib/disparos/personalizar";
 import { chaveDoDestino } from "@/lib/disparos/reenvio";
+import { TIPOS_DE_ARQUIVO } from "@/lib/disparos/modelo";
 import { buildSegmentWhere, parseRules } from "@/lib/server/segments";
 import { validarHorario } from "@/lib/server/agendamento";
 import { jidDoWhatsApp } from "@/lib/telefone";
@@ -103,8 +104,6 @@ async function gruposDoAgente(agentId: string, orgId: string) {
   }
 }
 
-const TIPOS_DE_MIDIA = new Set(["image", "video", "document"]);
-
 /**
  * Nome digitado na lista ("5511999998888 Maria") vai para a ficha do contato
  * (acha pelo telefone; cria se não existe), e o {firstname} do disparo sai dele.
@@ -162,7 +161,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ age
     : null;
   if (media) {
     if (channel !== "whatsapp_qr") return NextResponse.json({ error: "Imagem no disparo só no WhatsApp via QR." }, { status: 400 });
-    if (!caminhoDaOrg(media.mediaPath, ctx.orgId) || !TIPOS_DE_MIDIA.has(media.mediaType)) {
+    if (!caminhoDaOrg(media.mediaPath, ctx.orgId) || !TIPOS_DE_ARQUIVO.has(media.mediaType)) {
       return NextResponse.json({ error: "Arquivo inválido." }, { status: 400 });
     }
   }

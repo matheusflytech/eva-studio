@@ -23,10 +23,10 @@ import { cn, formatRelativeDate } from "@/lib/utils";
 import { listTemplates, type MessageTemplate } from "@/lib/data/templates";
 import { Destinatarios } from "@/components/disparos/destinatarios";
 import { useSearchParams } from "@/lib/contrato/navegacao";
-import { contatosDoArquivo, dividirLista, textoComOpcoes } from "@/lib/disparos/lista";
+import { contatosDoArquivo, dividirEntreChips, textoComOpcoes } from "@/lib/disparos/lista";
 import { lerContatos } from "@/lib/disparos/personalizar";
 import { subirArquivo } from "@/lib/disparos/subir-arquivo";
-import { InserirNome, ModelosDeDisparo, useModelos, type Modelo } from "@/components/disparos/modelos-de-disparo";
+import { InserirNome, ModelosDeDisparo, PreviaDoWhatsApp, useModelos, type Modelo } from "@/components/disparos/modelos-de-disparo";
 import { ehAppDeDisparos } from "@/lib/app-variant";
 
 // ---------------------------------------------------------------------------
@@ -521,7 +521,7 @@ export default function DisparosPage() {
     // Dividir entre chips: um disparo por agente (cada um com o seu chip), com a lista em partes iguais.
     const chips = isQr && audience === "manual" ? [agentId, ...chipsExtras.filter((c) => c !== agentId)] : [agentId];
     if (chips.length > 1) {
-      const partes = dividirLista(payload.contactIds as string[], chips.length);
+      const partes = dividirEntreChips(payload.contactIds as string[], chips.length);
       const resultados = await Promise.all(
         partes.map(async (parte, i) => {
           const r = await fetch(`/api/agents/${chips[i]}/broadcasts`, {
@@ -1137,11 +1137,11 @@ export default function DisparosPage() {
                       </p>
                     </div>
                     <div>
-                      <Label>Imagem ou arquivo (opcional)</Label>
+                      <Label>Imagem, vídeo, áudio ou arquivo (opcional)</Label>
                       <input
                         ref={arquivoMidiaRef}
                         type="file"
-                        accept="image/*,video/*,application/pdf"
+                        accept="image/*,video/*,audio/*,application/pdf"
                         className="hidden"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
@@ -1162,11 +1162,18 @@ export default function DisparosPage() {
                           <ImageIcon size={13} aria-hidden="true" /> {subindo ? "Enviando arquivo..." : "Escolher arquivo"}
                         </Button>
                       )}
-                      <p className="mt-1.5 text-caption text-text-tertiary">O texto vai como legenda da imagem.</p>
+                      <p className="mt-1.5 text-caption text-text-tertiary">O texto vai como legenda. Áudio chega como nota de voz, e o texto vai numa mensagem separada.</p>
                     </div>
                   </>
                 )}
               </>
+            )}
+
+            {channel === "whatsapp_qr" && !abEnabled && (
+              <div>
+                <Label className="mb-1.5">Como chega no WhatsApp</Label>
+                <PreviaDoWhatsApp text={text} options={opcoes} mediaPath={midia?.path ?? null} mediaType={midia?.type ?? null} mediaName={midia?.name ?? null} />
+              </div>
             )}
 
             <div className="border-t border-border-subtle pt-4">

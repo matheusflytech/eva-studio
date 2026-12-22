@@ -14,7 +14,8 @@ describe("lerModelo", () => {
   });
   it("arquivo só do próprio contrato e de tipo aceito", () => {
     expect(lerModelo({ name: "A", text: "oi", media: { path: "outro/x.png", type: "image" } }, valido).ok).toBe(false);
-    expect(lerModelo({ name: "A", text: "oi", media: { path: "org1/x.png", type: "audio" } }, valido).ok).toBe(false);
+    expect(lerModelo({ name: "A", media: { path: "org1/x.ogg", type: "audio" } }, valido).ok).toBe(true);
+    expect(lerModelo({ name: "A", text: "oi", media: { path: "org1/x.webp", type: "sticker" } }, valido).ok).toBe(false);
     const r = lerModelo({ name: "A", text: "", media: { path: "org1/x.png", type: "image", name: "lista.png" } }, valido);
     expect(r.ok && r.modelo).toMatchObject({ mediaPath: "org1/x.png", mediaType: "image", mediaName: "lista.png" });
   });

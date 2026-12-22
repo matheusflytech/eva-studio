@@ -1,7 +1,7 @@
 // Validação do modelo de disparo (texto, até 3 opções, arquivo opcional).
 // Puro: a rota usa para criar e editar.
 
-export const TIPOS_DE_ARQUIVO = new Set(["image", "video", "document"]);
+export const TIPOS_DE_ARQUIVO = new Set(["image", "video", "audio", "document"]);
 export const MAX_OPCOES = 3;
 
 export interface ModeloDeDisparo {

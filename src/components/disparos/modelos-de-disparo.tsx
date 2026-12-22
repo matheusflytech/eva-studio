@@ -232,11 +232,11 @@ function EditorDeModelo({ modelo, fechar, salvo }: { modelo: Modelo | null; fech
           </div>
         </div>
         <div>
-          <Label>Imagem ou arquivo (opcional)</Label>
+          <Label>Imagem, vídeo, áudio ou arquivo (opcional)</Label>
           <input
             ref={inputRef}
             type="file"
-            accept="image/*,video/*,application/pdf"
+            accept="image/*,video/*,audio/*,application/pdf"
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
