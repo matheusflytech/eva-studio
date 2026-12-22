@@ -2,7 +2,10 @@
 
 import * as React from "react";
 import Link from "@/components/contrato/link";
-import { Plus, QrCode, Smartphone } from "lucide-react";
+import { ChevronDown, Plus, QrCode } from "lucide-react";
+import { GruposDoCanal } from "@/components/configuracoes/grupos-do-canal";
+import { ChipPhoto } from "@/components/group-campaigns/chip-photo";
+import { useAuth } from "@/lib/auth/auth-context";
 import { Badge } from "@/components/ui/badge";
 import { ROTULO_DA_QUALIDADE, type NivelDeQualidade } from "@/lib/disparos/qualidade";
 import { cn, formatRelativeDate } from "@/lib/utils";
@@ -15,6 +18,8 @@ import { cn, formatRelativeDate } from "@/lib/utils";
 interface Chip {
   canalId: string;
   numero: string;
+  nome: string | null;
+  foto: string | null;
   status: string;
   sessao: string;
   erro: string | null;
@@ -60,6 +65,9 @@ const pct = (x: number | null) => (x == null ? "—" : `${Math.round(x * 100)}%`
 export function ListaDeChips() {
   const [dados, setDados] = React.useState<Resposta | null>(null);
   const [erro, setErro] = React.useState<string | null>(null);
+  const [aberto, setAberto] = React.useState<string | null>(null);
+  const { session } = useAuth();
+  const podeGerenciar = !!session?.superadmin || !!session?.permissoes?.includes("integracoes:gerenciar");
 
   React.useEffect(() => {
     let vivo = true;
@@ -116,17 +124,16 @@ export function ListaDeChips() {
         </Link>
       )}
 
-      <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+      <ul className="grid items-start gap-3 md:grid-cols-2 2xl:grid-cols-3">
         {dados?.chips.map((c) => {
           const st = SITUACAO[c.sessao] ?? SITUACAO.disconnected;
           return (
             <li key={c.canalId} className="flex flex-col gap-4 rounded-[24px] border border-border-subtle bg-panel p-4">
               <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-raised text-text-secondary">
-                  <Smartphone size={18} aria-hidden />
-                </span>
+                <ChipPhoto photo={c.foto} size={48} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-mono text-body font-semibold text-text-primary">{c.numero}</p>
+                  {c.nome && <p className="truncate text-body font-semibold text-text-primary">{c.nome}</p>}
+                  <p className={cn("truncate font-mono", c.nome ? "text-small text-text-secondary" : "text-body font-semibold text-text-primary")}>{c.numero}</p>
                   <p className="truncate text-caption text-text-tertiary">{c.agente ? `Agente: ${c.agente}` : "Sem agente ligado"}</p>
                 </div>
                 <Badge variant={st.variante}>{st.rotulo}</Badge>
@@ -161,6 +168,12 @@ export function ListaDeChips() {
                 {` · ${fmt(c.enviados)} enviados, ${fmt(c.falhas)} falhas em ${dados.dias} dias`}
                 {c.quedasSeguidas > 0 && ` · caiu ${c.quedasSeguidas}x seguidas`}
               </p>
+              {podeGerenciar && (
+                <button type="button" aria-expanded={aberto === c.canalId} onClick={() => setAberto(aberto === c.canalId ? null : c.canalId)} className="flex min-h-11 items-center gap-2 border-t border-border-subtle pt-3 text-small font-medium text-text-primary">
+                  Grupos e IA <ChevronDown size={16} aria-hidden className={cn("ml-auto transition-transform", aberto === c.canalId && "rotate-180")} />
+                </button>
+              )}
+              {aberto === c.canalId && <GruposDoCanal canalId={c.canalId} />}
               {c.erro && c.sessao !== "connected" && <p className="rounded-xl bg-danger-subtle px-3 py-2 text-caption text-danger">{c.erro}</p>}
             </li>
           );

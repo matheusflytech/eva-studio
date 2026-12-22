@@ -16,6 +16,7 @@ export const CABECALHO_CONTRATO = "x-eva-contrato";
 export const SECOES_DO_CONTRATO = [
   "home",
   "chips",
+  "campaigns",
   "conversations",
   "deals",
   "contacts",

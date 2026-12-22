@@ -2,16 +2,16 @@
 
 import * as React from "react";
 import Link from "@/components/contrato/link";
-import { CalendarClock, Home, Menu, MessageSquare, Send } from "lucide-react";
+import { Home, Megaphone, Menu, MessageSquare, Send } from "lucide-react";
 import { usePathname } from "@/lib/contrato/navegacao";
 import { useNaoLidas } from "@/components/inbox/use-nao-lidas";
 import { cn } from "@/lib/utils";
 
 const ITENS = [
   { href: "/home", rotulo: "Início", icone: Home },
+  { href: "/campaigns", rotulo: "Campanhas", icone: Megaphone },
   { href: "/broadcasts", rotulo: "Disparos", icone: Send },
   { href: "/conversations", rotulo: "Conversas", icone: MessageSquare },
-  { href: "/scheduled", rotulo: "Agenda", icone: CalendarClock },
 ];
 
 /**
@@ -21,11 +21,11 @@ const ITENS = [
 export function BarraDoCelular({ onMais, className }: { onMais: () => void; className?: string }) {
   const pathname = usePathname();
   const naoLidas = useNaoLidas();
-  const item = "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[20px] py-1.5 text-[11px] font-medium transition-[background-color,color,scale] duration-150 active:scale-[0.94]";
+  const item = "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[20px] py-1.5 text-[11px] font-medium tracking-tight transition-[background-color,color,scale] duration-150 active:scale-[0.94]";
   return (
     <nav
       aria-label="Navegação"
-      className={cn("vidro trilho fixed inset-x-3 z-40 flex gap-1 rounded-[26px] p-1.5", className)}
+      className={cn("vidro trilho fixed inset-x-3 z-40 flex gap-0.5 rounded-[26px] p-1.5", className)}
       style={{ bottom: "calc(10px + env(safe-area-inset-bottom))" }}
       data-print-ocultar
     >

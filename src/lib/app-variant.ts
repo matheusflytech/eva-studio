@@ -72,6 +72,7 @@ export function canalNoApp(tipo: string, variante: VarianteDoApp = APP_VARIANT):
 export const SECOES_DO_APP_DE_DISPAROS = new Set([
   "home",
   "chips",
+  "campaigns",
   "broadcasts",
   "scheduled",
   "reports",

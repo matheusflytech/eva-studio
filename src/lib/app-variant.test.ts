@@ -13,7 +13,7 @@ describe("app de disparos", () => {
   });
 
   it("no app de disparos as seções dele ficam e as outras voltam ao início", () => {
-    for (const s of ["home", "broadcasts", "conversations", "contacts", "agent-studio", "settings"]) {
+    for (const s of ["home", "campaigns", "broadcasts", "conversations", "contacts", "agent-studio", "settings"]) {
       expect(redirecionarSecao("disparos", "8d8d3a8c", s)).toBeNull();
     }
     expect(redirecionarSecao("disparos", "8d8d3a8c", "deals")).toBe("/8d8d3a8c/home");

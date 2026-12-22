@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "@/components/contrato/link";
 import { ChevronRight, Plus, Send, Smartphone } from "lucide-react";
 import { useAuth } from "@/lib/auth/auth-context";
-import { OrbeEva } from "@/components/layout/orbe-eva";
 import { Badge } from "@/components/ui/badge";
 import { cn, formatRelativeDate } from "@/lib/utils";
 
@@ -38,10 +37,6 @@ const STATUS_DO_CHIP: Record<string, { rotulo: string; variante: "success" | "wa
 
 const ULTIMOS = 3;
 
-function saudacao(h: number) {
-  return h < 12 ? "Bom dia," : h < 18 ? "Boa tarde," : "Boa noite,";
-}
-
 const fmt = (n: number) => n.toLocaleString("pt-BR");
 const pct = (parte: number, todo: number) => (todo > 0 ? Math.round((parte / todo) * 100) : 0);
 
@@ -49,7 +44,7 @@ function Barra({ valor, total, className }: { valor: number; total: number; clas
   const p = Math.min(100, pct(valor, total));
   return (
     <div className={cn("h-2 overflow-hidden rounded-full bg-surface-2", className)} role="progressbar" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100}>
-      <div className="h-full rounded-full bg-[linear-gradient(90deg,#6eaaff,#b48cff)] transition-[width] duration-500" style={{ width: `${p}%` }} />
+      <div className="h-full rounded-full bg-[#4f9cf3] transition-[width] duration-500" style={{ width: `${p}%` }} />
     </div>
   );
 }
@@ -87,19 +82,24 @@ export function PainelDeDisparos() {
     // Monitor grande: usa a largura (até 1800px) em vez de virar uma ilha no meio.
     <div className="mx-auto flex w-full max-w-[1800px] flex-col gap-5 px-4 pb-10 pt-4 sm:px-6 lg:gap-6 lg:px-8 lg:pt-6 2xl:px-12">
 
-      <header className="flex items-center gap-3">
-        <h1 className="min-w-0 flex-1 font-display text-[30px] leading-[1.05] tracking-tight text-text-primary sm:text-[40px] 2xl:text-[52px]">
-          <span className="font-normal">{saudacao(new Date().getHours())}</span>
-          <br />
-          <b className="font-semibold">{primeiroNome || "tudo pronto"}!</b>
-        </h1>
-        <OrbeEva className="hidden h-[64px] w-[64px] shrink-0 sm:block" />
-        <Link
-          href="/broadcasts?new=1"
-          className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-text-primary px-4 text-small font-semibold text-bg-base transition-transform active:scale-[0.97] sm:px-5"
-        >
-          <Plus size={16} aria-hidden /> <span>Novo disparo</span>
-        </Link>
+      {/* Boas-vindas com a cara da empresa: logo e nome vêm de Configurações. */}
+      <header className="relative overflow-hidden rounded-[28px] bg-[linear-gradient(120deg,#07142a_0%,#0d2d5c_58%,#1a5fbf_130%)] px-6 py-7 text-white sm:px-8 lg:px-10 lg:py-10">
+        <p className="flex items-center gap-3 text-body font-medium text-[#c9dcf6]">
+          {session?.orgLogoUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={session.orgLogoUrl} alt="" className="h-9 w-9 rounded-full bg-white object-cover" />
+          )}
+          <span className="truncate">{session?.orgName}</span>
+        </p>
+        <h1 className="mt-4 font-display text-[34px] font-semibold leading-[1.08] tracking-tight sm:text-[46px]">Bem-vindo{primeiroNome && `, ${primeiroNome}`}</h1>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href="/campaigns?new=1" className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-body font-semibold text-[#0b2348] transition-transform hover:bg-[#e6effb] active:scale-[0.97]">
+            <Plus size={18} aria-hidden /> Disparar em grupos
+          </Link>
+          <Link href="/broadcasts?new=1" className="inline-flex h-12 items-center rounded-full border border-white/40 px-6 text-body font-medium text-white transition-colors hover:bg-white/10">
+            Disparar para contatos
+          </Link>
+        </div>
       </header>
 
       {erro && <p className="rounded-2xl bg-danger-subtle px-4 py-3 text-small text-danger">{erro}</p>}
@@ -109,12 +109,11 @@ export function PainelDeDisparos() {
         {/* O dia de hoje: um número grande e uma linha de apoio. */}
         <section
           aria-label="Disparos de hoje"
-          className="relative overflow-hidden rounded-[28px] p-5 text-[#0d0d14] shadow-[0_24px_60px_-24px_rgb(110_120_255/0.55)] lg:col-span-2 lg:p-7"
-          style={{ background: "linear-gradient(135deg, #8fc0ff 0%, #c8b4ff 52%, #ffc6e0 100%)" }}
+          className="rounded-[28px] border border-border-subtle bg-panel p-5 text-text-primary lg:col-span-2 lg:p-7"
         >
-          <p className="text-small font-medium opacity-75">Enviados hoje</p>
+          <p className="text-small font-medium text-text-secondary">Enviados hoje</p>
           <p className="mt-1 font-display text-[48px] font-semibold leading-none tracking-tight lg:text-[64px] 2xl:text-[88px]">{dados ? fmt(hoje!.enviados) : "—"}</p>
-          <p className="mt-3 text-small opacity-75">
+          <p className="mt-3 text-small text-text-secondary">
             {dados
               ? [
                   `${fmt(hoje!.entregues)} entregues`,
