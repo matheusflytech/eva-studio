@@ -2737,3 +2737,114 @@ model AdDailyMetric {
   @@index([orgId, adId])
   @@map("eva_studio_ad_daily_metrics")
 }
+
+// ---------------------------------------------------------------------------
+// Campanhas de grupos do WhatsApp (SQL 2026-12-22-group-campaigns.sql).
+//
+// Só tabelas novas, de propósito: o app continua de pé se a SQL ainda não
+// rodou (as telas avisam). O envio em si é um Broadcast por chip, na mesma
+// fila e no mesmo ritmo dos outros disparos; aqui fica o que é do conjunto.
+// ---------------------------------------------------------------------------
+
+model GroupCampaign {
+  id          String   @id @default(uuid())
+  orgId       String
+  name        String
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  groups     GroupCampaignGroup[]
+  dispatches GroupDispatch[]
+
+  @@index([orgId])
+  @@map("eva_studio_group_campaigns")
+}
+
+model GroupCampaignGroup {
+  campaignId String
+  groupId    String // WhatsAppGroup.id
+
+  campaign GroupCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, groupId])
+  @@index([groupId])
+  @@map("eva_studio_group_campaign_groups")
+}
+
+// Uma mensagem mandada (ou agendada) para os grupos de uma campanha.
+model GroupDispatch {
+  // Vem da tela: clicar duas vezes em "Disparar" não manda duas vezes.
+  id           String    @id
+  orgId        String
+  campaignId   String?
+  campaignName String // cópia: apagar a campanha não apaga o histórico
+  text         String    @db.Text
+  mediaPath    String?
+  mediaType    String?
+  mediaMime    String?
+  mediaName    String?
+  forwarded    Boolean   @default(false)
+  linkLabel    String?
+  linkUrl      String?
+  linkCode     String?   @unique
+  clicks       Int       @default(0)
+  scheduledAt  DateTime?
+  // Reenvio dos grupos que falharam: um por disparo, para ninguém receber em dobro.
+  resendOfId   String?   @unique
+  createdById  String?
+  createdAt    DateTime  @default(now())
+
+  campaign   GroupCampaign?           @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  broadcasts GroupDispatchBroadcast[]
+  visitors   GroupLinkVisitor[]
+
+  @@index([orgId, createdAt])
+  @@index([campaignId])
+  @@map("eva_studio_group_dispatches")
+}
+
+model GroupDispatchBroadcast {
+  broadcastId String @id
+  dispatchId  String
+  channelId   String // Canal.id do chip que manda
+
+  dispatch GroupDispatch @relation(fields: [dispatchId], references: [id], onDelete: Cascade)
+
+  @@index([dispatchId])
+  @@map("eva_studio_group_dispatch_broadcasts")
+}
+
+// Pessoas diferentes que clicaram no link (hash, nunca o IP).
+model GroupLinkVisitor {
+  dispatchId  String
+  visitorHash String
+  at          DateTime @default(now())
+
+  dispatch GroupDispatch @relation(fields: [dispatchId], references: [id], onDelete: Cascade)
+
+  @@id([dispatchId, visitorHash])
+  @@map("eva_studio_group_link_visitors")
+}
+
+// Quem do grupo recebeu e leu. Gravado pelo worker (worker/group-campaigns.js);
+// participantHash, nunca o número: só serve para contar cada pessoa uma vez.
+model GroupMessageReceipt {
+  queueItemId     String
+  participantHash String
+  deliveredAt     DateTime  @default(now())
+  readAt          DateTime?
+
+  @@id([queueItemId, participantHash])
+  @@map("eva_studio_group_message_receipts")
+}
+
+// Nome e foto do WhatsApp de cada chip. Gravado pelo worker ao conectar.
+model ChannelProfile {
+  channelId String   @id
+  name      String   @default("")
+  photo     String?  @db.Text // data:image/jpeg;base64 (a URL do WhatsApp vence)
+  updatedAt DateTime @default(now())
+
+  @@map("eva_studio_channel_profiles")
+}

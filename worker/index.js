@@ -39,6 +39,7 @@ import { comCitacao, desembrulhar, textoDaMensagem, trechoCitado } from "./tipos
 import { anotarIdDaResposta, aplicarRecibo, statusDoRecibo } from "./entrega.js";
 import { chamarMotor, reivindicarEspera } from "./motor.js";
 import { gruposParaLinhas, modoDoGrupo, sincronizarGrupos, temTabelaDeGrupos } from "./grupos.js";
+import { canPost, createReceiptBuffer, forwardedContext, hasGroupCampaigns, saveChannelProfile } from "./group-campaigns.js";
 
 // Spike Marketing M1: ver como o Baileys entrega o clique em anúncio (Click to
 // WhatsApp) antes de gravar origem por aqui. Só loga; não grava nada.
@@ -88,6 +89,9 @@ const abertas = new Set(); // chaves com a conexão aberta de verdade ("open")
 let MODO = "agente";
 // Tabela de grupos (SQL 2026-11-07) existe? Decidido na subida, como o MODO.
 let TEM_GRUPOS = false;
+// Campanhas de grupos (SQL 2026-12-22): etiqueta, recibos por participante e perfil do chip.
+let HAS_GROUP_CAMPAIGNS = false;
+const groupReceipts = createReceiptBuffer(pool);
 // Colunas novas da sessão (pareamento, histórico de quedas): só no modo canal e com o SQL rodado.
 let TEM_PAREAMENTO = false;
 
@@ -341,6 +345,14 @@ async function startSession(chave) {
     }
   });
 
+  // Em grupo o recibo vem por participante, em outro evento.
+  sock.ev.on("message-receipt.update", (updates) => {
+    if (!HAS_GROUP_CAMPAIGNS) return;
+    for (const { key, receipt } of updates) {
+      if (key?.fromMe && key.remoteJid?.endsWith("@g.us")) groupReceipts.add(key.id, receipt?.userJid, !!receipt?.readTimestamp);
+    }
+  });
+
   sock.ev.on("connection.update", async (update) => {
     const { connection, lastDisconnect, qr } = update;
 
@@ -384,6 +396,7 @@ async function startSession(chave) {
       });
       logger.info({ chave, phoneNumber }, "WhatsApp conectado");
       agendarSincDeGrupos(chave, sock, 2000);
+      if (HAS_GROUP_CAMPAIGNS) await saveChannelProfile(pool, chave, sock).catch((err) => logger.warn({ err, chave }, "Não deu para guardar o perfil do chip"));
     }
 
     if (connection === "close") {
@@ -620,6 +633,12 @@ async function enviarItem(row, session, doDisparo = false) {
       // shortcut: o jid conferido pode diferir (9º dígito); a resposta do contato pode abrir outra conversa. Ok por enquanto.
       row = { ...row, contactId: conferido.jid || destino };
     }
+    // Se o WhatsApp não devolver os dados do grupo, tenta enviar mesmo assim.
+    if (doDisparo && destino.endsWith("@g.us") && !canPost(await session.sock.groupMetadata(destino).catch(() => null), session.sock.user)) {
+      throw new Error("Só administradores podem enviar neste grupo. Torne este chip administrador.");
+    }
+    const contextInfo = HAS_GROUP_CAMPAIGNS && row.broadcastId ? await forwardedContext(pool, row.broadcastId) : null;
+    const comEtiqueta = (conteudo) => (contextInfo ? { ...conteudo, contextInfo } : conteudo);
     if (row.mediaPath) {
       // O arquivo vive no storage do app; ele devolve um link temporário.
       const r = await fetch(
@@ -638,13 +657,13 @@ async function enviarItem(row, session, doDisparo = false) {
       else if (row.mediaType === "sticker") conteudo = { sticker: { url } };
       else conteudo = { document: { url }, mimetype: row.mediaMime || "application/octet-stream", fileName: row.mediaName || "arquivo", caption: legenda };
 
-      idNoWhatsApp = (await session.sock.sendMessage(row.contactId, conteudo))?.key?.id ?? null;
+      idNoWhatsApp = (await session.sock.sendMessage(row.contactId, comEtiqueta(conteudo)))?.key?.id ?? null;
       // Áudio e figurinha não levam legenda: o texto vai em mensagem à parte.
       if (legenda && (row.mediaType === "audio" || row.mediaType === "sticker")) {
-        await session.sock.sendMessage(row.contactId, { text: legenda });
+        await session.sock.sendMessage(row.contactId, comEtiqueta({ text: legenda }));
       }
     } else {
-      idNoWhatsApp = (await session.sock.sendMessage(row.contactId, { text: row.text }))?.key?.id ?? null;
+      idNoWhatsApp = (await session.sock.sendMessage(row.contactId, comEtiqueta({ text: row.text })))?.key?.id ?? null;
     }
     await marcarEnviado(pool, row, idNoWhatsApp);
   } catch (err) {
@@ -707,11 +726,13 @@ if (ESPERA_INICIAL_S > 0) {
 MODO = await detectarModo(pool);
 TEM_GRUPOS = MODO === "canal" && (await temTabelaDeGrupos(pool));
 TEM_PAREAMENTO = MODO === "canal" && (await temColunasDePareamento(pool));
-logger.warn({ modo: MODO, grupos: TEM_GRUPOS, pareamento: TEM_PAREAMENTO }, "Worker do WhatsApp por QR subindo");
+HAS_GROUP_CAMPAIGNS = MODO === "canal" && (await hasGroupCampaigns(pool));
+logger.warn({ modo: MODO, campanhas: HAS_GROUP_CAMPAIGNS, grupos: TEM_GRUPOS, pareamento: TEM_PAREAMENTO }, "Worker do WhatsApp por QR subindo");
 await resumeConnectedSessions();
 setInterval(pollForWork, 4000);
 setInterval(resumeDueWaits, 15000);
 setInterval(drainOutboundQueue, 4000);
+if (HAS_GROUP_CAMPAIGNS) setInterval(() => groupReceipts.flush().catch((err) => logger.warn({ err }, "Falha ao gravar recibos de grupo")), 5000);
 // 60s: passo de régua e disparo agendado são medidos em minutos, não em
 // segundos — varrer mais rápido só gastaria conexão do banco à toa.
 setInterval(tickScheduler, 60000);

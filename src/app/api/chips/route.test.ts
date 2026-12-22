@@ -6,6 +6,7 @@ const db = vi.hoisted(() => ({
     canal: { findMany: vi.fn() },
     agent: { findMany: vi.fn() },
     canalWhatsAppQr: { findMany: vi.fn() },
+    channelProfile: { findMany: vi.fn() },
     outboundQueueItem: { groupBy: vi.fn() },
   },
 }));
@@ -22,6 +23,7 @@ beforeEach(() => {
   db.prisma.canalWhatsAppQr.findMany.mockResolvedValue([
     { canalId: "c1", status: "connected", lastError: null, lastConnectedAt: new Date("2026-11-13T10:00:00Z"), lastDisconnectedAt: null, reconnectAttempts: 0 },
   ]);
+  db.prisma.channelProfile.findMany.mockResolvedValue([{ channelId: "c1", name: "Comercial", photo: null }]);
   // Ordem das chamadas: uso hoje, enviados, entregues, falhas, último disparo.
   db.prisma.outboundQueueItem.groupBy
     .mockResolvedValueOnce([{ agentId: "a1", _count: { _all: 42 } }])
@@ -51,5 +53,12 @@ describe("GET /api/chips", () => {
       nivel: "boa",
       ultimoDisparo: "2026-11-13T12:00:00.000Z",
     });
+    expect(r.chips[0].nome).toBe("Comercial");
+  });
+
+  it("sem a SQL 2026-12-22 continua listando, só com o número", async () => {
+    db.prisma.channelProfile.findMany.mockRejectedValue(Object.assign(new Error("x"), { code: "P2021" }));
+    const r = await (await GET()).json();
+    expect(r.chips[0]).toMatchObject({ numero: "5511955075452", nome: null, foto: null });
   });
 });

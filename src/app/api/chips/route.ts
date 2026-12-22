@@ -40,7 +40,12 @@ export async function GET() {
   const semana = new Date(Date.now() - DIAS * 86400_000);
   const doDisparo = { broadcastId: { not: null }, agentId: { in: agentIds } };
 
-  const [agentes, sessao, usoHoje, enviados, entregues, falhas, ultimos] = await Promise.all([
+  const [perfis, agentes, sessao, usoHoje, enviados, entregues, falhas, ultimos] = await Promise.all([
+    // Nome e foto do WhatsApp (SQL 2026-12-22); sem a tabela, só o número.
+    prisma.channelProfile.findMany({ where: { channelId: { in: canais.map((c) => c.id) } } }).catch((e) => {
+      if (ehTabelaAusente(e)) return [];
+      throw e;
+    }),
     prisma.agent.findMany({ where: { id: { in: agentIds }, orgId: ctx.orgId }, select: { id: true, name: true } }),
     sessoes(canais.map((c) => c.id)),
     prisma.outboundQueueItem.groupBy({ by: ["agentId"], where: { ...doDisparo, claimedAt: { gte: hoje } }, _count: { _all: true } }),
@@ -53,6 +58,7 @@ export async function GET() {
   const conta = (g: { agentId: string; _count: { _all: number } }[]) => new Map(g.map((x) => [x.agentId, x._count._all]));
   const [mUso, mEnv, mEnt, mFal] = [conta(usoHoje), conta(enviados), conta(entregues), conta(falhas)];
   const mUltimo = new Map(ultimos.map((x) => [x.agentId, x._max.sentAt]));
+  const perfilDe = new Map(perfis.map((p) => [p.channelId, p]));
   const nomes = new Map(agentes.map((a) => [a.id, a.name]));
   const limiteDia = Number(process.env.DISPARO_LIMITE_DIA) > 0 ? Number(process.env.DISPARO_LIMITE_DIA) : 200;
 
@@ -66,6 +72,8 @@ export async function GET() {
       return {
         canalId: c.id,
         numero: c.rotulo,
+        nome: perfilDe.get(c.id)?.name || null,
+        foto: perfilDe.get(c.id)?.photo ?? null,
         status: c.status,
         sessao: s?.status ?? "disconnected",
         erro: s?.lastError ?? null,
